@@ -20,12 +20,13 @@ jobs:
           python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -r requirements.txt
           python -m pip check
+      - name: Restore trained models (the tests load them)
+        run: git lfs pull --include='event_kiosk/models/*.pt'
       - name: Compile and test
         run: |
           python -m compileall -q event_kiosk yolo_pipeline scripts tests
           python -m unittest discover -s tests -v
-      - name: Restore trained models and run inference
+      - name: Run inference
         run: |
-          git lfs pull --include='event_kiosk/models/*.pt'
           python -c 'import cv2, numpy as np; cv2.imwrite("/tmp/blank.jpg", np.zeros((256,256,3),dtype=np.uint8))'
           python scripts/predict.py --image /tmp/blank.jpg --output /tmp/prediction.json
