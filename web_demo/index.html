@@ -32,13 +32,23 @@
   .chip i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
   .row { display:flex; align-items:center; gap:10px; margin-top:16px; color:var(--dim); }
   input[type=range] { flex:1; accent-color: var(--brand); }
+  #recNote { display:none; margin:0 0 14px; padding:10px 14px; border-radius:10px; border:1px solid #7a2b2b; background:#2a1414; color:#ffd0d0; }
+  #recNote.on { display:block; }
+  #recNote i { display:inline-block; width:10px; height:10px; border-radius:50%; background:#ff4d4d; margin-right:8px; }
+  #recNote.live i { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  @media (prefers-reduced-motion: reduce) { #recNote.live i { animation:none; } }
+  #retry { display:none; margin-top:10px; }
+  footer a { color: var(--dim); }
   footer { margin-top:26px; color:var(--dim); font-size:.9rem; }
 </style>
 </head>
 <body>
 <main>
   <h1>♻ <span>EverGreen</span> recycling detector</h1>
-  <p class="sub">Point a camera into a bin and the AI boxes each item as PET plastic, aluminum or other. Everything runs in your browser — no picture leaves this device.</p>
+  <p class="sub">Point a camera into a bin and the AI boxes each item as PET plastic, aluminum or other. <span id="privacy">Everything runs in your browser — no picture leaves this device.</span></p>
+
+  <p id="recNote" role="status"><i></i><span id="recText">Recording is on for this device: camera footage is saved for the EverGreen team when you stop the camera.</span></p>
 
   <div class="bar">
     <button id="camBtn" class="primary" disabled>Start camera</button>
@@ -54,6 +64,7 @@
   <video id="video" playsinline muted hidden></video>
 
   <p id="status" role="status" aria-live="polite"></p>
+  <button id="retry">Try saving the recording again</button>
 
   <div class="counts" aria-live="polite">
     <div class="chip"><i style="background:var(--pet)"></i>PET plastic<b id="n0">0</b></div>
@@ -67,7 +78,7 @@
     <span id="confOut">35%</span>
   </div>
 
-  <footer>Same detector as the EverGreen kiosk, converted to run in the browser. It was trained on top-down bin footage, so it works best looking down into a bin. The kiosk's throw classifier is not part of this demo.</footer>
+  <footer>Same detector as the EverGreen kiosk, converted to run in the browser. It was trained on top-down bin footage, so it works best looking down into a bin. The kiosk's throw classifier is not part of this demo. <a href="admin.html">Staff sign-in</a></footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
@@ -159,14 +170,85 @@ async function loop() {
   }
 }
 
+// ── Recording (only on a device unlocked from the admin panel) ───────────────
+// The raw camera picture is recorded while the camera is on and saved to the
+// site's private storage when the camera stops (and every 5 minutes, so a long
+// session is never one huge file). Staff download it from admin.html.
+const UPLOAD_KEY = localStorage.getItem("evergreen_upload_key");
+const SEGMENT_MS = 5 * 60 * 1000;
+let recorder = null, chunks = [], segmentTimer = null, pending = null, uploading = 0;
+
+if (UPLOAD_KEY) {
+  $("recNote").classList.add("on");
+  $("privacy").textContent = "The AI runs in your browser. This device also saves its camera footage for the EverGreen team.";
+}
+
+function recordingType() {
+  if (!window.MediaRecorder) return null;
+  return ["video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || null;
+}
+
+function startRecording() {
+  if (!UPLOAD_KEY || !stream) return;
+  const type = recordingType();
+  if (!type) { say("This browser cannot record video, so nothing will be saved.", true); return; }
+  chunks = [];
+  const started = new Date();
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000 });
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const base = type.split(";")[0], ext = base === "video/mp4" ? "mp4" : "webm";
+    const stamp = started.toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const blob = new Blob(chunks, { type: base });
+    chunks = [];
+    if (blob.size > 1000) saveRecording({ blob, name: `recordings/${stamp}.${ext}`, type: base });
+  };
+  recorder.start(1000);
+  $("recNote").classList.add("live");
+  $("recText").textContent = "Recording — this camera footage will be saved for the EverGreen team.";
+  segmentTimer = setTimeout(() => { stopRecording(); startRecording(); }, SEGMENT_MS);
+}
+
+function stopRecording() {
+  clearTimeout(segmentTimer);
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+  recorder = null;
+  $("recNote").classList.remove("live");
+  if (UPLOAD_KEY) $("recText").textContent = "Recording is on for this device: camera footage is saved for the EverGreen team when you stop the camera.";
+}
+
+async function saveRecording(item) {
+  pending = null; $("retry").style.display = "none"; uploading++;
+  const mb = (item.blob.size / 1048576).toFixed(1);
+  say(`Saving the recording (${mb} MB)…`);
+  try {
+    const { upload } = await import("https://esm.sh/@vercel/blob@2/client");
+    await upload(item.name, item.blob, {
+      access: "private", handleUploadUrl: "/api/upload", clientPayload: UPLOAD_KEY, contentType: item.type,
+      multipart: item.blob.size > 20 * 1048576,
+      onUploadProgress: p => say(`Saving the recording (${mb} MB)… ${Math.round(p.percentage)}%`),
+    });
+    say(`Recording saved (${mb} MB). Staff can download it from the admin panel.`);
+  } catch (e) {
+    pending = item; $("retry").style.display = "inline-block";
+    say("The recording could not be saved: " + e.message, true);
+  }
+  uploading--;
+}
+$("retry").onclick = () => { if (pending) saveRecording(pending); };
+window.addEventListener("beforeunload", e => {
+  if (uploading || pending || (recorder && recorder.state === "recording")) { e.preventDefault(); e.returnValue = ""; }
+});
+
 function stopCamera() {
+  stopRecording();
   running = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null; $("camBtn").textContent = "Start camera";
 }
 
 $("camBtn").onclick = async () => {
-  if (running) { stopCamera(); say("Camera stopped."); return; }
+  if (running) { stopCamera(); if (!UPLOAD_KEY) say("Camera stopped."); return; }
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
   } catch (e) {
@@ -175,7 +257,7 @@ $("camBtn").onclick = async () => {
     return;
   }
   video.srcObject = stream; await video.play();
-  lastSource = null; running = true; $("camBtn").textContent = "Stop camera"; loop();
+  lastSource = null; running = true; $("camBtn").textContent = "Stop camera"; startRecording(); loop();
 };
 
 function showImage(src, describe) {

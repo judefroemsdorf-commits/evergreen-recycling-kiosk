@@ -84,3 +84,23 @@ Nothing is uploaded. `vercel.json` tells Vercel to serve that folder, so importi
 repository into Vercel deploys the demo with no build step. To refresh the browser model
 after retraining, export `event_kiosk/models/evergreen_trashcan.pt` to ONNX (640 px) and
 replace `web_demo/evergreen_trashcan.onnx`.
+
+### Saving camera footage and the admin panel
+
+`web_demo/admin.html` is a password-protected staff page. Signing in lists the saved
+camera recordings, with Download and Delete for each, and has a switch "Recording on
+this device". Turn that switch on only on the kiosk device: from then on the detector
+page records the raw camera picture whenever the camera is running, shows a red
+recording notice, and saves the video to the site when the camera is stopped (and
+every 5 minutes during a long session). Devices without the switch are never recorded.
+
+One-time setup in the Vercel project:
+
+1. Storage -> Create -> Blob, access **Private**, and tick
+   "Add a read-write token env var to this connection".
+2. Settings -> Environment Variables -> add `ADMIN_PASSWORD` (a long password of your own).
+3. Redeploy.
+
+The server code is in `api/` (sign-in, upload token, list, download, delete) and
+`lib/auth.js`. Recordings are stored in the private Blob store under `recordings/`
+and can only be read through the signed-in admin page.

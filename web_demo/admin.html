@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>EverGreen — admin</title>
+<style>
+  :root { --bg:#0c1512; --panel:#14211c; --line:#24382f; --text:#e8f2ec; --dim:#9db3a7; --brand:#34d399; --bad:#ff8a8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; } h1 span { color:var(--brand); }
+  h2 { font-size:1.1rem; margin:28px 0 10px; }
+  p.sub { margin:0 0 20px; color:var(--dim); }
+  a { color:var(--dim); }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 14px; font:inherit; cursor:pointer; }
+  button.primary { background:var(--brand); color:#06281b; border-color:var(--brand); font-weight:600; }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  input[type=password] { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; width:100%; max-width:320px; }
+  form { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  label { display:block; color:var(--dim); margin-bottom:4px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--dim); font-weight:500; font-size:.9rem; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.act { text-align:right; white-space:nowrap; }
+  td.act button { margin-left:6px; }
+  .scroll { overflow-x:auto; }
+  #msg { min-height:1.5em; margin:12px 0 0; color:var(--dim); }
+  #msg.err { color:var(--bad); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>♻ <span>EverGreen</span> admin</h1>
+  <p class="sub">Camera recordings saved from the kiosk device. <a href="index.html">Back to the detector</a></p>
+
+  <section id="signin" class="card">
+    <form id="loginForm">
+      <div>
+        <label for="pw">Admin password</label>
+        <input id="pw" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>Recording on this device: <span id="recState">off</span></strong><br>
+          <span style="color:var(--dim)">Turn this on only on the kiosk device. While it is on, the detector page records the camera whenever the camera is running and saves the footage here.</span>
+        </div>
+        <button id="recToggle">Turn on</button>
+      </div>
+    </div>
+
+    <h2>Saved recordings</h2>
+    <div class="row" style="margin-bottom:8px">
+      <span id="summary" style="color:var(--dim)"></span>
+      <span><button id="refresh">Refresh</button> <button id="signout">Sign out</button></span>
+    </div>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>Recorded</th><th>File</th><th class="num">Size</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="none" hidden style="color:var(--dim); margin:12px 8px">No recordings yet. Turn recording on for the kiosk device, start and stop the camera on the detector page, then refresh.</p>
+    </div>
+  </section>
+
+  <p id="msg" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem("evergreen_admin_token");
+let uploadKey = sessionStorage.getItem("evergreen_admin_upload_key");
+
+function say(text, isError) { $("msg").textContent = text; $("msg").className = isError ? "err" : ""; }
+const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { ...(options.headers || {}), Authorization: "Bearer " + token } });
+  if (res.status === 401) { signOut(); throw new Error("Please sign in again."); }
+  return res;
+}
+
+function showPanel() {
+  $("signin").hidden = true; $("panel").hidden = false;
+  const on = localStorage.getItem("evergreen_upload_key") === uploadKey && !!uploadKey;
+  $("recState").textContent = on ? "ON" : "off";
+  $("recToggle").textContent = on ? "Turn off" : "Turn on";
+  $("recToggle").className = on ? "danger" : "primary";
+}
+
+function signOut() {
+  token = uploadKey = null;
+  sessionStorage.removeItem("evergreen_admin_token"); sessionStorage.removeItem("evergreen_admin_upload_key");
+  $("panel").hidden = true; $("signin").hidden = false;
+}
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault(); say("Signing in…");
+  try {
+    const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+                                             body: JSON.stringify({ password: $("pw").value }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Sign-in failed (" + res.status + ").");
+    token = data.token; uploadKey = data.uploadKey; $("pw").value = "";
+    sessionStorage.setItem("evergreen_admin_token", token); sessionStorage.setItem("evergreen_admin_upload_key", uploadKey);
+    showPanel(); say(""); load();
+  } catch (err) { say(err.message, true); }
+};
+
+$("recToggle").onclick = () => {
+  if (localStorage.getItem("evergreen_upload_key") === uploadKey) localStorage.removeItem("evergreen_upload_key");
+  else localStorage.setItem("evergreen_upload_key", uploadKey);
+  showPanel();
+};
+$("signout").onclick = () => { signOut(); say("Signed out."); };
+$("refresh").onclick = load;
+
+async function load() {
+  say("Loading…");
+  try {
+    const res = await api("/api/recordings");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not load the recordings.");
+    const rows = $("rows"); rows.textContent = "";
+    let total = 0;
+    for (const r of data.recordings) {
+      total += r.size;
+      const tr = document.createElement("tr");
+      const cell = (text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
+      cell(new Date(r.uploadedAt).toLocaleString());
+      cell(r.pathname.split("/").pop());
+      cell(size(r.size), "num");
+      const act = cell("", "act");
+      const dl = document.createElement("button"); dl.textContent = "Download"; dl.onclick = () => download(r, dl);
+      const rm = document.createElement("button"); rm.textContent = "Delete"; rm.className = "danger"; rm.onclick = () => remove(r);
+      act.append(dl, rm); rows.appendChild(tr);
+    }
+    $("none").hidden = data.recordings.length > 0;
+    $("summary").textContent = data.recordings.length ? `${data.recordings.length} recording${data.recordings.length === 1 ? "" : "s"}, ${size(total)} in total` : "";
+    say("");
+  } catch (err) { say(err.message, true); }
+}
+
+async function download(r, button) {
+  button.disabled = true; say("Downloading " + r.pathname.split("/").pop() + "…");
+  try {
+    const res = await api("/api/file?pathname=" + encodeURIComponent(r.pathname));
+    if (!res.ok) throw new Error("Could not download that recording.");
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a"); a.href = url; a.download = r.pathname.split("/").pop();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    say("Downloaded to this device.");
+  } catch (err) { say(err.message, true); }
+  button.disabled = false;
+}
+
+async function remove(r) {
+  const name = r.pathname.split("/").pop();
+  if (!confirm(`Delete ${name} from the website? This cannot be undone.`)) return;
+  try {
+    const res = await api("/api/recordings?pathname=" + encodeURIComponent(r.pathname), { method: "DELETE" });
+    if (!res.ok) throw new Error("Could not delete that recording.");
+    say("Deleted " + name + "."); load();
+  } catch (err) { say(err.message, true); }
+}
+
+if (token && uploadKey) { showPanel(); load(); }
+</script>
+</body>
+</html>

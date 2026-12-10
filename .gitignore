@@ -29,3 +29,5 @@ __pycache__/
 /event_kiosk/camera_view.json
 /yolo_pipeline/projects/
 .claude/
+node_modules/
+.vercel/
