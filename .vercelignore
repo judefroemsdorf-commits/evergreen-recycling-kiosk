@@ -1,0 +1,14 @@
+# Vercel only serves the browser demo (web_demo/) and its functions (api/, lib/).
+# Everything else is the Python kiosk, which runs on the kiosk Mac, not on Vercel.
+# Leaving it out also stops Vercel from treating this as a Python app.
+/requirements.txt
+/event_kiosk
+/yolo_pipeline
+/trash_classifier
+/scripts
+/tests
+/docs
+/data
+/*.sh
+/*.md
+/.github

@@ -1,1 +1,5 @@
-{ "outputDirectory": "web_demo" }
+{
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": "web_demo"
+}
