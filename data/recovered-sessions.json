@@ -1,0 +1,26 @@
+[
+  {
+    "folder": "#2 Entry Amazeum Training EverGreen",
+    "source": "/Users/rahulviswanath/Downloads/event_frames/#2 Entry Amazeum Training EverGreen",
+    "session_id": "20260610_152046_515226",
+    "raw_frames": 117,
+    "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+    "video_archive_member": "sessions/#2 Entry Amazeum Training EverGreen/throw.mp4"
+  },
+  {
+    "folder": "#3 Entry Amazeum Training EverGreen",
+    "source": "/Users/rahulviswanath/Downloads/Amazeum_EverGreen_Dataset_20260610/sessions/#3 Entry Amazeum Training EverGreen",
+    "session_id": "20260610_165437_591919",
+    "raw_frames": 117,
+    "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+    "video_archive_member": "sessions/#3 Entry Amazeum Training EverGreen/throw.mp4"
+  },
+  {
+    "folder": "#32 Entry Amazeum Training EverGreen",
+    "source": "/Users/rahulviswanath/Downloads/Amazeum_EverGreen_Dataset_20260610/sessions/#32 Entry Amazeum Training EverGreen",
+    "session_id": "20260610_175509_972164",
+    "raw_frames": 114,
+    "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+    "video_archive_member": "sessions/#32 Entry Amazeum Training EverGreen/throw.mp4"
+  }
+]

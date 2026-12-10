@@ -1,0 +1,151 @@
+{
+  "source_copy": "EverGreen App copy",
+  "source_kiosk_sha256": "c45141d93a29a590a1e84e7c5a464adb624e2b009801009b9b03bc3e0648f663",
+  "training_capture_folders": 42,
+  "shipped_jpg_images": 8932,
+  "shipped_mp4_videos": 49,
+  "database_rows": {
+    "items": 47,
+    "live_inference_sessions": 8,
+    "live_inference_predictions": 128
+  },
+  "training_factory_samples_at_handoff": 0,
+  "human_bbox_pose_annotations_at_handoff": 0,
+  "historical_data_gaps": {
+    "training_records_without_capture_folder": [
+      {
+        "id": 1,
+        "entry_number": 0,
+        "session_id": "20260610_131727_819388",
+        "folder_name": "",
+        "frame_count": 110
+      },
+      {
+        "id": 2,
+        "entry_number": 0,
+        "session_id": "20260610_133136_623761",
+        "folder_name": "",
+        "frame_count": 119
+      },
+      {
+        "id": 3,
+        "entry_number": 0,
+        "session_id": "20260610_143426_921276",
+        "folder_name": "",
+        "frame_count": 105
+      },
+      {
+        "id": 4,
+        "entry_number": 0,
+        "session_id": "20260610_143454_305557",
+        "folder_name": "",
+        "frame_count": 115
+      },
+      {
+        "id": 5,
+        "entry_number": 1,
+        "session_id": "test_session",
+        "folder_name": "#TEST Entry",
+        "frame_count": 3
+      }
+    ],
+    "live_records_without_images": [
+      {
+        "entry_number": 1,
+        "session_folder": "#1 Entry Amazeum LIVE TEST EverGreen"
+      }
+    ],
+    "training_folders_without_video": []
+  },
+  "omitted_generated_items": [
+    ".DS_Store",
+    "__pycache__/",
+    "*.pyc",
+    "nested .git/"
+  ],
+  "machine_settings": "Camera selection is omitted so the receiving machine chooses its own camera.",
+  "original_training_records_without_capture_folder": [
+    {
+      "id": 1,
+      "entry_number": 0,
+      "session_id": "20260610_131727_819388",
+      "folder_name": "",
+      "frame_count": 110
+    },
+    {
+      "id": 2,
+      "entry_number": 0,
+      "session_id": "20260610_133136_623761",
+      "folder_name": "",
+      "frame_count": 119
+    },
+    {
+      "id": 3,
+      "entry_number": 0,
+      "session_id": "20260610_143426_921276",
+      "folder_name": "",
+      "frame_count": 105
+    },
+    {
+      "id": 4,
+      "entry_number": 0,
+      "session_id": "20260610_143454_305557",
+      "folder_name": "",
+      "frame_count": 115
+    },
+    {
+      "id": 5,
+      "entry_number": 1,
+      "session_id": "test_session",
+      "folder_name": "#TEST Entry",
+      "frame_count": 3
+    },
+    {
+      "id": 6,
+      "entry_number": 2,
+      "session_id": "20260610_152046_515226",
+      "folder_name": "#2 Entry Amazeum Training EverGreen",
+      "frame_count": 117
+    },
+    {
+      "id": 7,
+      "entry_number": 3,
+      "session_id": "20260610_165437_591919",
+      "folder_name": "#3 Entry Amazeum Training EverGreen",
+      "frame_count": 114
+    },
+    {
+      "id": 36,
+      "entry_number": 32,
+      "session_id": "20260610_175509_972164",
+      "folder_name": "#32 Entry Amazeum Training EverGreen",
+      "frame_count": 114
+    }
+  ],
+  "recovered_sessions": [
+    {
+      "folder": "#2 Entry Amazeum Training EverGreen",
+      "source": "/Users/rahulviswanath/Downloads/event_frames/#2 Entry Amazeum Training EverGreen",
+      "session_id": "20260610_152046_515226",
+      "raw_frames": 117,
+      "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+      "video_archive_member": "sessions/#2 Entry Amazeum Training EverGreen/throw.mp4"
+    },
+    {
+      "folder": "#3 Entry Amazeum Training EverGreen",
+      "source": "/Users/rahulviswanath/Downloads/Amazeum_EverGreen_Dataset_20260610/sessions/#3 Entry Amazeum Training EverGreen",
+      "session_id": "20260610_165437_591919",
+      "raw_frames": 117,
+      "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+      "video_archive_member": "sessions/#3 Entry Amazeum Training EverGreen/throw.mp4"
+    },
+    {
+      "folder": "#32 Entry Amazeum Training EverGreen",
+      "source": "/Users/rahulviswanath/Downloads/Amazeum_EverGreen_Dataset_20260610/sessions/#32 Entry Amazeum Training EverGreen",
+      "session_id": "20260610_175509_972164",
+      "raw_frames": 114,
+      "video_source_archive": "/Users/rahulviswanath/Downloads/Archives/Amazeum_EverGreen_Dataset_20260610.zip",
+      "video_archive_member": "sessions/#32 Entry Amazeum Training EverGreen/throw.mp4"
+    }
+  ]
+}

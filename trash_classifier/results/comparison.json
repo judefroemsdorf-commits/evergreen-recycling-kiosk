@@ -1,0 +1,82 @@
+{
+  "old detector x1": {
+    "macro_f1": 0.6638888888888889,
+    "material_acc": 0.9245283018867925
+  },
+  "new detector (raw) x1": {
+    "macro_f1": 0.671255370357874,
+    "material_acc": 0.9591836734693877
+  },
+  "new + feature votes x1": {
+    "macro_f1": 0.671255370357874,
+    "material_acc": 0.9591836734693877
+  },
+  "old + close-up classifier x1": {
+    "macro_f1": 0.6625980042765502,
+    "material_acc": 0.9245283018867925
+  },
+  "new + features + close-up x1": {
+    "macro_f1": 0.671255370357874,
+    "material_acc": 0.9591836734693877
+  },
+  "old detector x3": {
+    "macro_f1": 0.5793650793650794,
+    "material_acc": 0.9215686274509803
+  },
+  "new detector (raw) x3": {
+    "macro_f1": 0.6244990892531876,
+    "material_acc": 0.9565217391304348
+  },
+  "new + feature votes x3": {
+    "macro_f1": 0.6244990892531876,
+    "material_acc": 0.9565217391304348
+  },
+  "old + close-up classifier x3": {
+    "macro_f1": 0.5776068376068376,
+    "material_acc": 0.9215686274509803
+  },
+  "new + features + close-up x3": {
+    "macro_f1": 0.6244990892531876,
+    "material_acc": 0.9565217391304348
+  },
+  "old detector x5": {
+    "macro_f1": 0.5573529411764707,
+    "material_acc": 0.9215686274509803
+  },
+  "new detector (raw) x5": {
+    "macro_f1": 0.6063348416289592,
+    "material_acc": 0.96
+  },
+  "new + feature votes x5": {
+    "macro_f1": 0.6063348416289592,
+    "material_acc": 0.96
+  },
+  "old + close-up classifier x5": {
+    "macro_f1": 0.5556776556776556,
+    "material_acc": 0.9215686274509803
+  },
+  "new + features + close-up x5": {
+    "macro_f1": 0.6165650206570924,
+    "material_acc": 0.96
+  },
+  "old detector x9": {
+    "macro_f1": 0.5498821681068343,
+    "material_acc": 0.9183673469387755
+  },
+  "new detector (raw) x9": {
+    "macro_f1": 0.5888157894736842,
+    "material_acc": 0.9375
+  },
+  "new + feature votes x9": {
+    "macro_f1": 0.5457061457061457,
+    "material_acc": 0.8958333333333334
+  },
+  "old + close-up classifier x9": {
+    "macro_f1": 0.531159989526054,
+    "material_acc": 0.8775510204081632
+  },
+  "new + features + close-up x9": {
+    "macro_f1": 0.5079746642246643,
+    "material_acc": 0.875
+  }
+}

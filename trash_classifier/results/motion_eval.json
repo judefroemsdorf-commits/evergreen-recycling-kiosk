@@ -1,0 +1,52 @@
+{
+  "1 frame(s)": {
+    "accuracy": 0.7743055555555556,
+    "balanced_accuracy": 0.6892941573792637,
+    "decisions": 288,
+    "per_class": {
+      "Aluminum": "96/126",
+      "Other": "10/21",
+      "PET Plastic": "117/141"
+    }
+  },
+  "3 frame(s)": {
+    "accuracy": 0.8445378151260504,
+    "balanced_accuracy": 0.705752062925252,
+    "decisions": 238,
+    "per_class": {
+      "Aluminum": "93/106",
+      "Other": "6/17",
+      "PET Plastic": "102/115"
+    }
+  },
+  "5 frame(s)": {
+    "accuracy": 0.8404255319148937,
+    "balanced_accuracy": 0.6675075207868519,
+    "decisions": 188,
+    "per_class": {
+      "Aluminum": "77/86",
+      "Other": "3/13",
+      "PET Plastic": "78/89"
+    }
+  },
+  "10 frame(s)": {
+    "accuracy": 0.8155339805825242,
+    "balanced_accuracy": 0.6580153800650695,
+    "decisions": 103,
+    "per_class": {
+      "Aluminum": "44/49",
+      "Other": "2/8",
+      "PET Plastic": "38/46"
+    }
+  },
+  "whole throw": {
+    "accuracy": 0.96,
+    "balanced_accuracy": 0.8333333333333334,
+    "decisions": 25,
+    "per_class": {
+      "Aluminum": "10/10",
+      "Other": "1/2",
+      "PET Plastic": "13/13"
+    }
+  }
+}

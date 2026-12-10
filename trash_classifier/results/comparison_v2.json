@@ -1,0 +1,138 @@
+{
+  "current kiosk model": {
+    "bin videos (12 frames)": {
+      "PET Plastic": {
+        "found": 21,
+        "missed": 15,
+        "false_alarms": 14,
+        "precision": 0.6,
+        "recall": 0.583,
+        "f1": 0.592
+      },
+      "Aluminum": {
+        "found": 23,
+        "missed": 8,
+        "false_alarms": 6,
+        "precision": 0.793,
+        "recall": 0.742,
+        "f1": 0.767
+      },
+      "Other": {
+        "found": 5,
+        "missed": 4,
+        "false_alarms": 2,
+        "precision": 0.714,
+        "recall": 0.556,
+        "f1": 0.625
+      },
+      "all": {
+        "found": 49,
+        "missed": 27,
+        "false_alarms": 22,
+        "precision": 0.69,
+        "recall": 0.645
+      }
+    },
+    "kiosk camera (10 frames)": {
+      "PET Plastic": {
+        "found": 1,
+        "missed": 4,
+        "false_alarms": 5,
+        "precision": 0.167,
+        "recall": 0.2,
+        "f1": 0.182
+      },
+      "Aluminum": {
+        "found": 11,
+        "missed": 1,
+        "false_alarms": 0,
+        "precision": 1.0,
+        "recall": 0.917,
+        "f1": 0.957
+      },
+      "Other": {
+        "found": 0,
+        "missed": 0,
+        "false_alarms": 4,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "all": {
+        "found": 12,
+        "missed": 5,
+        "false_alarms": 9,
+        "precision": 0.571,
+        "recall": 0.706
+      }
+    }
+  },
+  "retrained with kiosk frames": {
+    "bin videos (12 frames)": {
+      "PET Plastic": {
+        "found": 19,
+        "missed": 17,
+        "false_alarms": 13,
+        "precision": 0.594,
+        "recall": 0.528,
+        "f1": 0.559
+      },
+      "Aluminum": {
+        "found": 22,
+        "missed": 9,
+        "false_alarms": 6,
+        "precision": 0.786,
+        "recall": 0.71,
+        "f1": 0.746
+      },
+      "Other": {
+        "found": 6,
+        "missed": 3,
+        "false_alarms": 1,
+        "precision": 0.857,
+        "recall": 0.667,
+        "f1": 0.75
+      },
+      "all": {
+        "found": 47,
+        "missed": 29,
+        "false_alarms": 20,
+        "precision": 0.701,
+        "recall": 0.618
+      }
+    },
+    "kiosk camera (10 frames)": {
+      "PET Plastic": {
+        "found": 5,
+        "missed": 0,
+        "false_alarms": 1,
+        "precision": 0.833,
+        "recall": 1.0,
+        "f1": 0.909
+      },
+      "Aluminum": {
+        "found": 11,
+        "missed": 1,
+        "false_alarms": 1,
+        "precision": 0.917,
+        "recall": 0.917,
+        "f1": 0.917
+      },
+      "Other": {
+        "found": 0,
+        "missed": 0,
+        "false_alarms": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "all": {
+        "found": 16,
+        "missed": 1,
+        "false_alarms": 2,
+        "precision": 0.889,
+        "recall": 0.941
+      }
+    }
+  }
+}

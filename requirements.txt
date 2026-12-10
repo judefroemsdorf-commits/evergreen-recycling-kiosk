@@ -1,0 +1,14 @@
+streamlit==1.55.0
+ultralytics==8.4.84
+torch==2.9.1
+torchvision==0.24.1
+opencv-python==4.12.0.88
+numpy==2.1.3
+pandas==2.2.3
+PyYAML==6.0.2
+Pillow==11.1.0
+scikit-learn==1.6.1
+joblib==1.4.2
+matplotlib==3.10.0
+streamlit-drawable-canvas==0.9.3
+pyobjc-framework-AVFoundation==12.2.1; sys_platform == "darwin"

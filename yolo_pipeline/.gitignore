@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+projects/evergreen_v1/raw_videos/*
+projects/evergreen_v1/frames/*
+projects/evergreen_v1/training_runs/*
+projects/evergreen_v1/zip_packages/*
