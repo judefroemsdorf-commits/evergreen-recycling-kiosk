@@ -28,8 +28,10 @@
   th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--dim); font-weight:500; font-size:.9rem; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
-  td.act { text-align:right; white-space:nowrap; }
-  td.act button { margin-left:6px; }
+  td.act button { margin:3px 6px 3px 0; padding:6px 10px; font-size:.9rem; }
+  td.guess { font-size:.92rem; min-width:230px; }
+  td.guess b { font-weight:600; }
+  td.guess .dim { color:var(--dim); }
   .scroll { overflow-x:auto; }
   #msg { min-height:1.5em; margin:12px 0 0; color:var(--dim); }
   #msg.err { color:var(--bad); }
@@ -39,7 +41,7 @@
 <body>
 <main>
   <h1>♻ <span>EverGreen</span> admin</h1>
-  <p class="sub">Camera recordings saved from the kiosk device. <a href="index.html">Back to the detector</a></p>
+  <p class="sub">Camera recordings and AI guesses saved from the kiosk device. <a href="index.html">Back to the detector</a></p>
 
   <section id="signin" class="card">
     <form id="loginForm">
@@ -56,7 +58,7 @@
       <div class="row">
         <div>
           <strong>Recording on this device: <span id="recState">off</span></strong><br>
-          <span style="color:var(--dim)">Turn this on only on the kiosk device. While it is on, the detector page records the camera whenever the camera is running and saves the footage here.</span>
+          <span style="color:var(--dim)">Turn this on only on the kiosk device. While it is on, the detector page records the camera whenever the camera is running and saves three things here: the plain video, the video with the AI's boxes, and a file of what the AI guessed.</span>
         </div>
         <button id="recToggle">Turn on</button>
       </div>
@@ -69,7 +71,7 @@
     </div>
     <div class="card scroll">
       <table>
-        <thead><tr><th>Recorded</th><th>File</th><th class="num">Size</th><th></th></tr></thead>
+        <thead><tr><th>Recorded</th><th>What the AI guessed</th><th class="num">Size</th><th>Download</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <p id="none" hidden style="color:var(--dim); margin:12px 8px">No recordings yet. Turn recording on for the kiosk device, start and stop the camera on the detector page, then refresh.</p>
@@ -128,6 +130,53 @@ $("recToggle").onclick = () => {
 $("signout").onclick = () => { signOut(); say("Signed out."); };
 $("refresh").onclick = load;
 
+// Files of one session share the time in their name:
+//   2026-12-15T18-30-00_raw-xxxx.mp4, ..._boxes-xxxx.mp4, ..._predictions-xxxx.json
+// (older recordings have just the time and are the plain video).
+function groupSessions(files) {
+  const sessions = new Map();
+  for (const f of files) {
+    const name = f.pathname.split("/").pop();
+    const m = name.match(/^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d)(?:_(raw|boxes|predictions))?/);
+    const key = m ? m[1] : name, kind = m ? (m[2] || "raw") : "raw";
+    if (!sessions.has(key)) sessions.set(key, { key, files: {}, all: [], size: 0,
+      when: m ? new Date(m[1].replace(/T(\d\d)-(\d\d)-(\d\d)/, "T$1:$2:$3Z")) : new Date(f.uploadedAt) });
+    const s = sessions.get(key);
+    if (!s.files[kind]) s.files[kind] = f;
+    s.all.push(f); s.size += f.size;
+  }
+  return [...sessions.values()].sort((a, b) => b.when - a.when);
+}
+
+const predictions = new Map();           // session -> the downloaded predictions file
+async function getPredictions(s) {
+  if (!predictions.has(s.key)) {
+    const res = await api("/api/file?pathname=" + encodeURIComponent(s.files.predictions.pathname));
+    if (!res.ok) throw new Error("Could not read the AI's guesses.");
+    predictions.set(s.key, await res.json());
+  }
+  return predictions.get(s.key);
+}
+
+async function showGuesses(s, td) {
+  td.textContent = "Reading…";
+  try {
+    const sum = (await getPredictions(s)).summary;
+    td.textContent = "";
+    for (const [name, v] of Object.entries(sum.per_material)) {
+      const line = document.createElement("div"), b = document.createElement("b");
+      b.textContent = name + ": ";
+      line.append(b, v.detections
+        ? `in ${Math.round(v.share_of_frames * 100)}% of frames, up to ${v.most_at_once} at once, ${Math.round(v.average_confidence * 100)}% sure`
+        : "not seen");
+      td.appendChild(line);
+    }
+    const foot = document.createElement("div"); foot.className = "dim";
+    foot.textContent = `${sum.frames_analysed} frames checked` + (sum.most_seen ? `, mostly ${sum.most_seen}` : ", nothing found");
+    td.appendChild(foot);
+  } catch (err) { td.textContent = err.message; }
+}
+
 async function load() {
   say("Loading…");
   try {
@@ -135,47 +184,82 @@ async function load() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not load the recordings.");
     const rows = $("rows"); rows.textContent = "";
+    const sessions = groupSessions(data.recordings);
     let total = 0;
-    for (const r of data.recordings) {
-      total += r.size;
+    sessions.forEach((s, i) => {
+      total += s.size;
       const tr = document.createElement("tr");
       const cell = (text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); return td; };
-      cell(new Date(r.uploadedAt).toLocaleString());
-      cell(r.pathname.split("/").pop());
-      cell(size(r.size), "num");
+      cell(s.when.toLocaleString());
+      const guess = cell("", "guess");
+      if (!s.files.predictions) { guess.textContent = "Not saved for this recording"; guess.classList.add("dim"); }
+      else if (i < 20) showGuesses(s, guess);
+      else { const show = document.createElement("button"); show.textContent = "Show"; show.onclick = () => showGuesses(s, guess); guess.appendChild(show); }
+      cell(size(s.size), "num");
       const act = cell("", "act");
-      const dl = document.createElement("button"); dl.textContent = "Download"; dl.onclick = () => download(r, dl);
-      const rm = document.createElement("button"); rm.textContent = "Delete"; rm.className = "danger"; rm.onclick = () => remove(r);
-      act.append(dl, rm); rows.appendChild(tr);
-    }
-    $("none").hidden = data.recordings.length > 0;
-    $("summary").textContent = data.recordings.length ? `${data.recordings.length} recording${data.recordings.length === 1 ? "" : "s"}, ${size(total)} in total` : "";
+      const button = (text, onclick, cls) => { const b = document.createElement("button"); b.textContent = text; if (cls) b.className = cls; b.onclick = () => onclick(b); act.appendChild(b); };
+      if (s.files.raw) button("Video", b => download(s.files.raw, b));
+      if (s.files.boxes) button("Video with boxes", b => download(s.files.boxes, b));
+      if (s.files.predictions) {
+        button("Guesses (spreadsheet)", b => downloadCsv(s, b));
+        button("Guesses (full data)", b => download(s.files.predictions, b));
+      }
+      button("Delete", () => remove(s), "danger");
+      rows.appendChild(tr);
+    });
+    $("none").hidden = sessions.length > 0;
+    $("summary").textContent = sessions.length ? `${sessions.length} recording${sessions.length === 1 ? "" : "s"}, ${size(total)} in total` : "";
     say("");
   } catch (err) { say(err.message, true); }
+}
+
+function saveToDevice(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  say("Downloaded to this device.");
 }
 
 async function download(r, button) {
   button.disabled = true; say("Downloading " + r.pathname.split("/").pop() + "…");
   try {
     const res = await api("/api/file?pathname=" + encodeURIComponent(r.pathname));
-    if (!res.ok) throw new Error("Could not download that recording.");
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a"); a.href = url; a.download = r.pathname.split("/").pop();
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    say("Downloaded to this device.");
+    if (!res.ok) throw new Error("Could not download that file.");
+    saveToDevice(await res.blob(), r.pathname.split("/").pop());
   } catch (err) { say(err.message, true); }
   button.disabled = false;
 }
 
-async function remove(r) {
-  const name = r.pathname.split("/").pop();
-  if (!confirm(`Delete ${name} from the website? This cannot be undone.`)) return;
+// The same guesses as a table that opens in Excel or Google Sheets: one row per frame.
+async function downloadCsv(s, button) {
+  button.disabled = true;
   try {
-    const res = await api("/api/recordings?pathname=" + encodeURIComponent(r.pathname), { method: "DELETE" });
-    if (!res.ok) throw new Error("Could not delete that recording.");
-    say("Deleted " + name + "."); load();
+    const data = await getPredictions(s), names = data.materials;
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [["time_seconds", ...names.map(n => n + " count"), "guesses (confidence)"].map(q).join(",")];
+    for (const f of data.frames)
+      lines.push([f.time_s, ...f.counts, q(f.detections.map(d => `${d.guess} ${Math.round(d.confidence * 100)}%`).join("; "))].join(","));
+    lines.push("", q("Whole video"), ...names.map(n => {
+      const v = data.summary.per_material[n];
+      return [q(n), q(`seen in ${Math.round(v.share_of_frames * 100)}% of frames`), q(`up to ${v.most_at_once} at once`), q(`${v.detections} boxes in total`)].join(",");
+    }));
+    saveToDevice(new Blob([lines.join("\r\n")], { type: "text/csv" }), s.key + "_predictions.csv");
   } catch (err) { say(err.message, true); }
+  button.disabled = false;
+}
+
+async function remove(s) {
+  const n = s.all.length;
+  if (!confirm(`Delete the recording from ${s.when.toLocaleString()} (${n} file${n === 1 ? "" : "s"}) from the website? This cannot be undone.`)) return;
+  try {
+    for (const f of s.all) {
+      const res = await api("/api/recordings?pathname=" + encodeURIComponent(f.pathname), { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not delete " + f.pathname.split("/").pop() + ".");
+    }
+    predictions.delete(s.key);
+    say("Deleted."); load();
+  } catch (err) { say(err.message, true); load(); }
 }
 
 if (token && uploadKey) { showPanel(); load(); }

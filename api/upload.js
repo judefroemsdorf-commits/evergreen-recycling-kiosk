@@ -1,4 +1,4 @@
-// Token exchange for saving a camera recording straight from the browser to
+// Token exchange for saving a camera recording (and its predictions file) straight from the browser to
 // Vercel Blob (recordings are too big to pass through a function).
 // Only a device that holds the upload key (unlocked from the admin panel) may upload.
 import { handleUpload } from '@vercel/blob/client';
@@ -16,7 +16,7 @@ export async function POST(request) {
         if (!isUploadKey(clientPayload)) throw new Error('This device is not allowed to save recordings.');
         if (!safePath(pathname)) throw new Error('Bad file name.');
         return {
-          allowedContentTypes: ['video/webm', 'video/mp4'],
+          allowedContentTypes: ['video/webm', 'video/mp4', 'application/json'],
           maximumSizeInBytes: 500 * 1024 * 1024,
           addRandomSuffix: true,
         };

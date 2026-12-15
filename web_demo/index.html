@@ -64,7 +64,7 @@
   <video id="video" playsinline muted hidden></video>
 
   <p id="status" role="status" aria-live="polite"></p>
-  <button id="retry">Try saving the recording again</button>
+  <button id="retry">Try saving again</button>
 
   <div class="counts" aria-live="polite">
     <div class="chip"><i style="background:var(--pet)"></i>PET plastic<b id="n0">0</b></div>
@@ -153,34 +153,45 @@ function draw(source, sw, sh, boxes) {
 }
 
 async function runOn(source, sw, sh, describe) {
-  if (!session || busy) return;
+  if (!session || busy) return null;
   busy = true;
+  let found = null;
   try {
     const { boxes, ms } = await detect(source, sw, sh);
     draw(source, sw, sh, boxes);
-    say(`${describe}: ${boxes.length} item${boxes.length === 1 ? "" : "s"} found in ${Math.round(ms)} ms.`);
+    if (!uploading) say(`${describe}: ${boxes.length} item${boxes.length === 1 ? "" : "s"} found in ${Math.round(ms)} ms.`);
+    found = boxes;
   } catch (e) { say("Detection failed: " + e.message, true); }
   busy = false;
+  return found;
 }
 
 async function loop() {
   while (running) {
-    if (video.readyState >= 2) await runOn(video, video.videoWidth, video.videoHeight, "Live camera");
+    if (video.readyState >= 2) {
+      const seg = segment, t = performance.now();
+      const boxes = await runOn(video, video.videoWidth, video.videoHeight, "Live camera");
+      if (boxes && seg) logFrame(seg, t, boxes);
+    }
     await new Promise(r => setTimeout(r, 30));
   }
 }
 
 // ── Recording (only on a device unlocked from the admin panel) ───────────────
-// The raw camera picture is recorded while the camera is on and saved to the
-// site's private storage when the camera stops (and every 5 minutes, so a long
-// session is never one huge file). Staff download it from admin.html.
+// While the camera is on, three things are kept for each session and saved to
+// the site's private storage when the camera stops (and every 5 minutes, so a
+// long session is never one huge file):
+//   <time>_raw          the camera picture exactly as it came in
+//   <time>_boxes        the same picture with the model's boxes drawn on it
+//   <time>_predictions  what the model guessed on every frame it looked at (JSON)
+// Staff download them from admin.html.
 const UPLOAD_KEY = localStorage.getItem("evergreen_upload_key");
 const SEGMENT_MS = 5 * 60 * 1000;
-let recorder = null, chunks = [], segmentTimer = null, pending = null, uploading = 0;
+let segment = null, segmentTimer = null, pending = [], uploading = 0;
 
 if (UPLOAD_KEY) {
   $("recNote").classList.add("on");
-  $("privacy").textContent = "The AI runs in your browser. This device also saves its camera footage for the EverGreen team.";
+  $("privacy").textContent = "The AI runs in your browser. This device also saves its camera footage and the AI's guesses for the EverGreen team.";
 }
 
 function recordingType() {
@@ -192,52 +203,113 @@ function startRecording() {
   if (!UPLOAD_KEY || !stream) return;
   const type = recordingType();
   if (!type) { say("This browser cannot record video, so nothing will be saved.", true); return; }
-  chunks = [];
-  const started = new Date();
-  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2500000 });
-  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  recorder.onstop = () => {
-    const base = type.split(";")[0], ext = base === "video/mp4" ? "mp4" : "webm";
-    const stamp = started.toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const blob = new Blob(chunks, { type: base });
-    chunks = [];
-    if (blob.size > 1000) saveRecording({ blob, name: `recordings/${stamp}.${ext}`, type: base });
+  const base = type.split(";")[0], ext = base === "video/mp4" ? "mp4" : "webm", started = new Date();
+  const seg = { started, t0: performance.now(), stamp: started.toISOString().replace(/[:.]/g, "-").slice(0, 19),
+                frames: [], files: [], recorders: [], open: 0, size: [view.width, view.height] };
+  const add = (kind, label, source) => {
+    const chunks = [], rec = new MediaRecorder(source, { mimeType: type, videoBitsPerSecond: 2500000 });
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: base });
+      if (blob.size > 1000) seg.files.push({ blob, label, name: `recordings/${seg.stamp}_${kind}.${ext}`, type: base });
+      if (--seg.open === 0) finishSegment(seg);
+    };
+    rec.start(1000); seg.recorders.push(rec); seg.open++;
   };
-  recorder.start(1000);
+  add("raw", "the camera video", stream);
+  try {
+    seg.canvasStream = view.captureStream();           // the picture on screen, boxes included
+    add("boxes", "the video with boxes", seg.canvasStream);
+  } catch (e) { say("This browser cannot record the picture with boxes; only the plain video will be saved.", true); }
+  segment = seg;
   $("recNote").classList.add("live");
-  $("recText").textContent = "Recording — this camera footage will be saved for the EverGreen team.";
+  $("recText").textContent = "Recording — this camera footage and the AI's guesses will be saved for the EverGreen team.";
   segmentTimer = setTimeout(() => { stopRecording(); startRecording(); }, SEGMENT_MS);
 }
 
 function stopRecording() {
   clearTimeout(segmentTimer);
-  if (recorder && recorder.state !== "inactive") recorder.stop();
-  recorder = null;
+  const seg = segment; segment = null;
+  if (seg) {
+    seg.seconds = (performance.now() - seg.t0) / 1000;
+    seg.recorders.forEach(r => { if (r.state !== "inactive") r.stop(); });
+    if (seg.canvasStream) seg.canvasStream.getTracks().forEach(t => t.stop());
+  }
   $("recNote").classList.remove("live");
-  if (UPLOAD_KEY) $("recText").textContent = "Recording is on for this device: camera footage is saved for the EverGreen team when you stop the camera.";
+  if (UPLOAD_KEY) $("recText").textContent = "Recording is on for this device: camera footage and the AI's guesses are saved for the EverGreen team when you stop the camera.";
 }
 
-async function saveRecording(item) {
-  pending = null; $("retry").style.display = "none"; uploading++;
-  const mb = (item.blob.size / 1048576).toFixed(1);
-  say(`Saving the recording (${mb} MB)…`);
-  try {
-    const { upload } = await import("https://esm.sh/@vercel/blob@2/client");
-    await upload(item.name, item.blob, {
-      access: "private", handleUploadUrl: "/api/upload", clientPayload: UPLOAD_KEY, contentType: item.type,
-      multipart: item.blob.size > 20 * 1048576,
-      onUploadProgress: p => say(`Saving the recording (${mb} MB)… ${Math.round(p.percentage)}%`),
-    });
-    say(`Recording saved (${mb} MB). Staff can download it from the admin panel.`);
-  } catch (e) {
-    pending = item; $("retry").style.display = "inline-block";
-    say("The recording could not be saved: " + e.message, true);
+// One line per frame the model looked at: when, and every box it drew.
+function logFrame(seg, t, boxes) {
+  const counts = [0, 0, 0];
+  boxes.forEach(b => counts[b.cls]++);
+  seg.frames.push({
+    time_s: +((t - seg.t0) / 1000).toFixed(2), min_confidence: $("conf").value / 100, counts,
+    detections: boxes.map(b => ({ guess: NAMES[b.cls], confidence: +b.score.toFixed(3),
+                                  box: [b.x1, b.y1, b.x2, b.y2].map(Math.round) })),
+  });
+}
+
+// The whole video in a few numbers: how much of each material the model saw.
+function summarise(frames) {
+  const per = {}, n = frames.length;
+  let best = null;
+  NAMES.forEach((name, c) => {
+    let detections = 0, seen = 0, most = 0, conf = 0;
+    for (const f of frames) {
+      detections += f.counts[c]; most = Math.max(most, f.counts[c]); if (f.counts[c]) seen++;
+      for (const d of f.detections) if (d.guess === name) conf += d.confidence;
+    }
+    per[name] = { detections, frames_seen_in: seen, share_of_frames: n ? +(seen / n).toFixed(3) : 0,
+                  most_at_once: most, average_confidence: detections ? +(conf / detections).toFixed(3) : null };
+    if (detections && (!best || detections > per[best].detections)) best = name;
+  });
+  return { frames_analysed: n, frames_with_nothing: frames.filter(f => !f.detections.length).length,
+           most_seen: best, per_material: per };
+}
+
+function finishSegment(seg) {
+  if (!seg.files.length) return;                       // nothing was recorded (camera stopped at once)
+  const order = { raw: 0, boxes: 1 };
+  seg.files.sort((a, b) => order[a.name.split("_").pop().split(".")[0]] - order[b.name.split("_").pop().split(".")[0]]);
+  const data = {
+    session: seg.stamp, recorded: seg.started.toISOString(), duration_s: +seg.seconds.toFixed(1),
+    model: "evergreen_trashcan.onnx", materials: NAMES, frame_size: seg.size,
+    box_format: "[left, top, right, bottom] in pixels of the video",
+    videos: seg.files.map(f => f.name.split("/").pop()),
+    summary: summarise(seg.frames), frames: seg.frames,
+  };
+  seg.files.push({ blob: new Blob([JSON.stringify(data)], { type: "application/json" }), label: "the AI's guesses",
+                   name: `recordings/${seg.stamp}_predictions.json`, type: "application/json" });
+  saveFiles(seg.files);
+}
+
+async function saveFiles(items) {
+  $("retry").style.display = "none"; uploading++;
+  const failed = [];
+  let problem = "";
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i], mb = (item.blob.size / 1048576).toFixed(1);
+    const what = `Saving ${item.label} (${i + 1} of ${items.length}, ${mb} MB)…`;
+    say(what);
+    try {
+      const { upload } = await import("https://esm.sh/@vercel/blob@2/client");
+      await upload(item.name, item.blob, {
+        access: "private", handleUploadUrl: "/api/upload", clientPayload: UPLOAD_KEY, contentType: item.type,
+        multipart: item.blob.size > 20 * 1048576,
+        onUploadProgress: p => say(`${what} ${Math.round(p.percentage)}%`),
+      });
+    } catch (e) { failed.push(item); problem = e.message; }
   }
   uploading--;
+  if (failed.length) {
+    pending.push(...failed); $("retry").style.display = "inline-block";
+    say(`${failed.length} of ${items.length} files could not be saved: ${problem}`, true);
+  } else say("Saved: the camera video, the video with boxes and the AI's guesses. Staff can download them from the admin panel.");
 }
-$("retry").onclick = () => { if (pending) saveRecording(pending); };
+$("retry").onclick = () => { const items = pending; pending = []; if (items.length) saveFiles(items); };
 window.addEventListener("beforeunload", e => {
-  if (uploading || pending || (recorder && recorder.state === "recording")) { e.preventDefault(); e.returnValue = ""; }
+  if (uploading || pending.length || segment) { e.preventDefault(); e.returnValue = ""; }
 });
 
 function stopCamera() {
@@ -257,6 +329,8 @@ $("camBtn").onclick = async () => {
     return;
   }
   video.srcObject = stream; await video.play();
+  // Size the on-screen picture now, so the "with boxes" recording never changes size part-way.
+  view.width = video.videoWidth; view.height = video.videoHeight; ctx.drawImage(video, 0, 0); $("empty").hidden = true;
   lastSource = null; running = true; $("camBtn").textContent = "Stop camera"; startRecording(); loop();
 };
 

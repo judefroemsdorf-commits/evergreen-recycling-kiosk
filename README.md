@@ -88,11 +88,22 @@ replace `web_demo/evergreen_trashcan.onnx`.
 ### Saving camera footage and the admin panel
 
 `web_demo/admin.html` is a password-protected staff page. Signing in lists the saved
-camera recordings, with Download and Delete for each, and has a switch "Recording on
-this device". Turn that switch on only on the kiosk device: from then on the detector
-page records the raw camera picture whenever the camera is running, shows a red
-recording notice, and saves the video to the site when the camera is stopped (and
-every 5 minutes during a long session). Devices without the switch are never recorded.
+recordings, with downloads and Delete for each, and has a switch "Recording on this
+device". Turn that switch on only on the kiosk device: from then on the detector page
+records whenever the camera is running, shows a red recording notice, and saves three
+files to the site when the camera is stopped (and every 5 minutes during a long session):
+
+- `<time>_raw` - the camera video exactly as it came in
+- `<time>_boxes` - the same video with the model's boxes drawn on it (it shows the
+  frames the model actually looked at, so it is choppier than the raw video)
+- `<time>_predictions.json` - what the model guessed: a summary for the whole video
+  (for PET Plastic, Aluminum and Other: share of frames it was seen in, most at once,
+  number of boxes, average confidence) and every analysed frame with its time, counts
+  and each box's guess, confidence and position
+
+The admin page shows the summary next to each recording and can also download the
+guesses as a spreadsheet (CSV, one row per frame). Devices without the switch are
+never recorded.
 
 One-time setup in the Vercel project:
 
