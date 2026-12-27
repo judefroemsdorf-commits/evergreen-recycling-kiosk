@@ -1,0 +1,5 @@
+frames_all/
+photos/
+dataset/
+runs/
+weights/yolo11n-cls.pt
